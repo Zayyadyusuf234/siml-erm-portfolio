@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>SIML — Enterprise Risk Management Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --navy:#0d1b2a;--navy2:#1a2d42;--navy3:#243650;
+  --blue:#2563eb;--blue2:#3b82f6;
+  --teal:#0f766e;--teal2:#14b8a6;
+  --red:#ef4444;--orange:#f97316;--amber:#f59e0b;--green:#10b981;
+  --purp:#7c3aed;--purp2:#a78bfa;
+  --white:#f0f4f8;--muted:#94a3b8;--border:rgba(148,163,184,0.12);
+  --card:rgba(26,45,66,0.75);
+  --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--navy);color:var(--white);font-family:var(--sans);font-size:14px;line-height:1.6;
+  background-image:radial-gradient(ellipse 70% 45% at 8% -8%,rgba(15,118,110,0.13) 0%,transparent 60%),
+  radial-gradient(ellipse 55% 35% at 92% 110%,rgba(124,58,237,0.08) 0%,transparent 50%);}
+
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:13px 28px;
+  border-bottom:1px solid var(--border);background:rgba(13,27,42,0.92);
+  backdrop-filter:blur(12px);position:sticky;top:0;z-index:100;}
+.logo{font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.08em;}
+.logo span{color:var(--teal2);}
+.tags{display:flex;gap:8px;}
+.tag{font-family:var(--mono);font-size:10px;padding:3px 9px;border:1px solid var(--border);
+  border-radius:3px;color:var(--muted);letter-spacing:.05em;}
+.nav-tabs{display:flex;gap:4px;}
+.nav-tab{font-family:var(--mono);font-size:11px;padding:6px 14px;border:1px solid transparent;
+  border-radius:4px;color:var(--muted);cursor:pointer;letter-spacing:.04em;transition:all .2s;}
+.nav-tab:hover{color:var(--white);border-color:var(--border);}
+.nav-tab.active{color:var(--white);background:var(--navy3);border-color:var(--teal);}
+
+.hero{padding:22px 28px 16px;border-bottom:1px solid var(--border);}
+.hero-eyebrow{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px;}
+.hero-title{font-size:20px;font-weight:600;}
+.hero-sub{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:3px;}
+
+.kpi-strip{display:grid;grid-template-columns:repeat(8,1fr);gap:1px;
+  background:var(--border);border-bottom:1px solid var(--border);}
+.kpi{background:var(--navy);padding:13px 15px;position:relative;transition:background .2s;}
+.kpi:hover{background:var(--navy2);}
+.kpi-bar{position:absolute;bottom:0;left:0;height:2px;}
+.kpi-label{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:5px;}
+.kpi-value{font-family:var(--mono);font-size:17px;font-weight:600;line-height:1;}
+.kpi-sub{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:3px;}
+
+.main{padding:18px 28px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:13px;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:17px;
+  backdrop-filter:blur(8px);animation:fadeUp .5s ease both;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.card.span2{grid-column:span 2;}.card.span3{grid-column:span 3;}
+.card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:13px;}
+.card-title{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.09em;text-transform:uppercase;}
+.badge{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:3px;}
+.badge-teal{background:rgba(15,118,110,.2);color:#5eead4;border:1px solid rgba(15,118,110,.3);}
+.badge-red{background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid rgba(239,68,68,.3);}
+.badge-green{background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.3);}
+.badge-blue{background:rgba(37,99,235,.18);color:#93c5fd;border:1px solid rgba(37,99,235,.3);}
+.badge-amber{background:rgba(245,158,11,.15);color:#fcd34d;border:1px solid rgba(245,158,11,.3);}
+.badge-purp{background:rgba(124,58,237,.18);color:#c4b5fd;border:1px solid rgba(124,58,237,.3);}
+.badge-orange{background:rgba(249,115,22,.18);color:#fdba74;border:1px solid rgba(249,115,22,.3);}
+
+.risk-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px;}
+.risk-table th{text-align:left;color:var(--muted);font-size:10px;font-weight:500;letter-spacing:.06em;
+  text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--border);}
+.risk-table td{padding:8px;border-bottom:1px solid rgba(148,163,184,.06);}
+.risk-table tr:last-child td{border-bottom:none;}
+.risk-table tr:hover td{background:rgba(255,255,255,.03);}
+.pill{display:inline-block;padding:2px 7px;border-radius:3px;font-size:10px;font-weight:600;}
+.pill-critical{background:rgba(239,68,68,.2);color:#fca5a5;}
+.pill-high{background:rgba(249,115,22,.2);color:#fdba74;}
+.pill-medium{background:rgba(245,158,11,.18);color:#fcd34d;}
+.pill-low{background:rgba(16,185,129,.18);color:#6ee7b7;}
+.pill-strong{background:rgba(16,185,129,.18);color:#6ee7b7;}
+.pill-moderate{background:rgba(245,158,11,.18);color:#fcd34d;}
+.pill-weak{background:rgba(239,68,68,.2);color:#fca5a5;}
+
+.page{display:none;}.page.active{display:block;}
+
+.register-wrap{padding:18px 28px;}
+.filter-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+.filter-btn{font-family:var(--mono);font-size:11px;padding:5px 12px;border-radius:4px;
+  border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .2s;}
+.filter-btn:hover{color:var(--white);border-color:rgba(255,255,255,.2);}
+.filter-btn.active{color:var(--white);border-color:var(--teal);background:rgba(15,118,110,.15);}
+.full-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px;}
+.full-table th{text-align:left;color:var(--muted);font-weight:500;font-size:10px;letter-spacing:.07em;
+  text-transform:uppercase;padding:8px 10px;border-bottom:1px solid var(--border);
+  background:rgba(255,255,255,.02);white-space:nowrap;}
+.full-table td{padding:9px 10px;border-bottom:1px solid rgba(148,163,184,.06);vertical-align:top;}
+.full-table tr:hover td{background:rgba(255,255,255,.025);}
+.full-table td.desc{font-size:10px;color:var(--muted);max-width:260px;line-height:1.5;}
+.full-table td.ctrl{font-size:10px;color:var(--muted);max-width:220px;line-height:1.5;}
+.arrow{font-size:13px;}
+.arrow.down{color:var(--green);}.arrow.same{color:var(--amber);}.arrow.up{color:var(--red);}
+
+.appetite-grid{padding:18px 28px;display:grid;gap:10px;}
+.app-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px 18px;
+  display:grid;grid-template-columns:140px 1fr 200px 140px;gap:16px;align-items:center;animation:fadeUp .4s ease both;}
+.app-cat{font-family:var(--mono);font-size:12px;font-weight:700;}
+.app-stmt{font-size:12px;color:var(--muted);line-height:1.5;}
+.app-thresh{font-family:var(--mono);font-size:11px;color:var(--white);}
+.app-status{font-family:var(--mono);font-size:11px;font-weight:600;padding:4px 12px;border-radius:4px;text-align:center;}
+
+.sc-wrap{padding:18px 28px;}
+
+.dash-footer{margin:0 28px 28px;padding:13px 18px;background:var(--card);border:1px solid var(--border);
+  border-radius:8px;display:flex;justify-content:space-between;align-items:center;
+  font-family:var(--mono);font-size:11px;color:var(--muted);}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:14px;">
+    <div class="logo">SIML <span>//</span> ERM</div>
+    <div class="tags">
+      <div class="tag">MANUFACTURING</div>
+      <div class="tag">KADUNA</div>
+      <div class="tag">COSO ERM 2017</div>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <div class="nav-tab active" onclick="showPage('overview')">Overview</div>
+    <div class="nav-tab" onclick="showPage('register')">Risk Register</div>
+    <div class="nav-tab" onclick="showPage('appetite')">Risk Appetite</div>
+    <div class="nav-tab" onclick="showPage('supplychain')">Supply Chain & FX</div>
+  </div>
+</div>
+
+<div id="page-overview" class="page active">
+  <div class="hero">
+    <div class="hero-eyebrow">Sahel Industrial Manufacturing Ltd (SIML) — Kaduna, Nigeria</div>
+    <div class="hero-title">Enterprise Risk Management Dashboard</div>
+    <div class="hero-sub">36 risks · 8 categories · COSO ERM 2017 · ISO 31000:2018 · January 2025 assessment</div>
+  </div>
+
+  <div class="kpi-strip">
+    <div class="kpi"><div class="kpi-bar" style="width:100%;background:var(--teal)"></div>
+      <div class="kpi-label">Total Risks</div><div class="kpi-value" style="color:var(--white)">36</div>
+      <div class="kpi-sub">8 categories</div></div>
+    <div class="kpi"><div class="kpi-bar" style="width:3%;background:var(--red)"></div>
+      <div class="kpi-label">Critical (Inh.)</div><div class="kpi-value" style="color:#fca5a5">1</div>
+      <div class="kpi-sub">Warehouse fire</div></div>
+    <div class="kpi"><div class="kpi-bar" style="width:25%;background:var(--orange)"></div>
+      <div class="kpi-label">High (Inh.)</div><div class="kpi-value" style="color:#fdba74">9</div>
+      <div class="kpi-sub">Score 12-19</div></div>
+    <div class="kpi"><div class="kpi-bar" style="width:50%;background:var(--amber)"></div>
+      <div class="kpi-label">Medium (Inh.)</div><div class="kpi-value" style="color:#fcd34d">18</div>
+      <div class="kpi-sub">Score 6-11</div></div>
+    <div class="kpi"><div class="kpi-bar" style="width:22%;background:var(--green)"></div>
+      <div class="kpi-label">Low (Inh.)</div><div class="kpi-value" style="color:#6ee7b7">8</div>
+      <div class="kpi-sub">Score 1-5</div></div>
+    <div class="kpi"><div class="kpi-bar" style="width:78%;background:var(--green)"></div>
+      <div class="kpi-label">Reduced by Controls</div><div class="kpi-value" style="color:#6ee7b7">28</div>
+      <div class="kpi-sub">78% of register</div></div>
+    <div class="kpi"><div class="kpi-bar" style="width:3%;background:var(--orange)"></div>
+      <div class="kpi-label">Weak Controls</div><div class="kpi-value" style="color:#fdba74">1</div>
+      <div class="kpi-sub">SC-03 contingency</div></div>
+    <div class="kpi"><div class="kpi-bar" style="width:8%;background:var(--orange)"></div>
+      <div class="kpi-label">Above Appetite</div><div class="kpi-value" style="color:#fdba74">3 / 8</div>
+      <div class="kpi-sub">Categories</div></div>
+  </div>
+
+  <div class="main">
+    <div class="card span2">
+      <div class="card-header">
+        <div class="card-title">Inherent vs Residual Risk — by Category</div>
+        <div class="badge badge-teal">CONTROL EFFECTIVENESS</div>
+      </div>
+      <canvas id="catChart" height="180"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Control Effectiveness</div>
+        <div class="badge badge-green">36 CONTROLS</div>
+      </div>
+      <canvas id="ctrlChart" height="160"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Rating Distribution</div>
+        <div class="badge badge-orange">INHERENT</div>
+      </div>
+      <canvas id="distChart" height="180"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Risk Movement (Inh → Res)</div>
+        <div class="badge badge-green">CONTROL IMPACT</div>
+      </div>
+      <canvas id="movChart" height="180"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Top 5 Residual Risks</div>
+        <div class="badge badge-red">PRIORITY ACTION</div>
+      </div>
+      <table class="risk-table">
+        <thead><tr><th>ID</th><th>Risk</th><th>Score</th><th>Rating</th></tr></thead>
+        <tbody>
+          <tr><td><b>SC-01</b></td><td>Raw material FX exposure</td><td style="color:#fdba74;font-weight:600">12</td><td><span class="pill pill-high">High</span></td></tr>
+          <tr><td><b>FIN-01</b></td><td>Working capital stress</td><td style="color:#fdba74;font-weight:600">12</td><td><span class="pill pill-high">High</span></td></tr>
+          <tr><td><b>SC-05</b></td><td>Freight cost volatility</td><td style="color:#fcd34d;font-weight:600">9</td><td><span class="pill pill-medium">Medium</span></td></tr>
+          <tr><td><b>PPL-01</b></td><td>Industrial action risk</td><td style="color:#fcd34d;font-weight:600">9</td><td><span class="pill pill-medium">Medium</span></td></tr>
+          <tr><td><b>SC-02</b></td><td>Supplier concentration</td><td style="color:#fcd34d;font-weight:600">6</td><td><span class="pill pill-medium">Medium</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card span3">
+      <div class="card-header">
+        <div class="card-title">Risk Count by Category — Inherent vs Residual Score (avg)</div>
+        <div class="badge badge-amber">8 CATEGORIES</div>
+      </div>
+      <canvas id="stackChart" height="100"></canvas>
+    </div>
+  </div>
+
+  <div class="dash-footer">
+    <div>Enterprise Risk Management Framework — Sahel Industrial Manufacturing Ltd</div>
+    <div>Methodology: COSO ERM 2017 · ISO 31000:2018 · 5×5 Likelihood-Impact Matrix</div>
+  </div>
+</div>
+
+<div id="page-register" class="page">
+  <div class="hero">
+    <div class="hero-eyebrow">Full Enterprise Risk Register</div>
+    <div class="hero-title">36 Risks — All 8 Categories</div>
+    <div class="hero-sub">Filter by category or rating · Blue = editable inputs in Excel model</div>
+  </div>
+  <div class="register-wrap">
+    <div class="filter-bar" id="filterBar">
+      <button class="filter-btn active" onclick="filterRisks('all',this)">All (36)</button>
+      <button class="filter-btn" onclick="filterRisks('Strategic',this)">Strategic (4)</button>
+      <button class="filter-btn" onclick="filterRisks('Supply Chain',this)">Supply Chain (5)</button>
+      <button class="filter-btn" onclick="filterRisks('Operational',this)">Operational (6)</button>
+      <button class="filter-btn" onclick="filterRisks('Financial',this)">Financial (4)</button>
+      <button class="filter-btn" onclick="filterRisks('HSE',this)">HSE (4)</button>
+      <button class="filter-btn" onclick="filterRisks('People',this)">People (4)</button>
+      <button class="filter-btn" onclick="filterRisks('Compliance',this)">Compliance (5)</button>
+      <button class="filter-btn" onclick="filterRisks('Reputational',this)">Reputational (4)</button>
+      <button class="filter-btn" style="margin-left:auto" onclick="filterRating('Critical',this)">Critical</button>
+      <button class="filter-btn" onclick="filterRating('High',this)">High</button>
+      <button class="filter-btn" onclick="filterRating('Weak',this)">Weak Controls</button>
+    </div>
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:auto;">
+      <table class="full-table" id="registerTable">
+        <thead>
+          <tr>
+            <th>Cat.</th><th>ID</th><th>Risk Name</th><th>Description</th>
+            <th>L</th><th>I</th><th>Score</th><th>Rating</th>
+            <th>Control</th><th>Eff.</th>
+            <th>L</th><th>I</th><th>Score</th><th>Rating</th>
+            <th>Move</th><th>Owner</th><th>KRI</th>
+          </tr>
+        </thead>
+        <tbody id="registerBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="page-appetite" class="page">
+  <div class="hero">
+    <div class="hero-eyebrow">Board-Approved Risk Appetite Statement</div>
+    <div class="hero-title">8 Categories — Tolerance Thresholds & Current Status</div>
+    <div class="hero-sub">Approved by Board Risk Committee · Reviewed annually · Drives escalation triggers</div>
+  </div>
+  <div class="appetite-grid" id="appetiteCards"></div>
+</div>
+
+<div id="page-supplychain" class="page">
+  <div class="hero">
+    <div class="hero-eyebrow">Supply Chain & FX Risk Deep-Dive</div>
+    <div class="hero-title">Supplier Concentration · FX Stress · Liquidity Runway</div>
+    <div class="hero-sub">8 critical inputs · 5 FX scenarios · Compounding stress liquidity model</div>
+  </div>
+  <div class="sc-wrap">
+    <div class="main" style="padding:0;margin-bottom:14px;">
+      <div class="card span2">
+        <div class="card-header">
+          <div class="card-title">Supplier Concentration vs FX Exposure</div>
+          <div class="badge badge-red">3 OF 8 INPUTS — HIGH RISK</div>
+        </div>
+        <canvas id="supplierChart" height="180"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">FX Stress — EBITDA Margin Impact</div>
+          <div class="badge badge-orange">5 SCENARIOS</div>
+        </div>
+        <canvas id="fxChart" height="190"></canvas>
+      </div>
+    </div>
+    <div class="main" style="padding:0;">
+      <div class="card span3">
+        <div class="card-header">
+          <div class="card-title">Liquidity Runway — Compounding Stress Scenarios</div>
+          <div class="badge badge-red">1.5-MONTH CRITICAL THRESHOLD</div>
+        </div>
+        <canvas id="liquidityChart" height="120"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const risks=[
+  {cat:"Strategic",id:"STR-01",name:"Market demand contraction",desc:"Decline in domestic demand due to macroeconomic slowdown or substitute products",li:3,ii:4,ctrl:"Diversified product portfolio; quarterly demand sensing; export market development",ce:"Moderate",lr:2,ir:3,owner:"Strategy Director",kri:"Sales volume vs forecast"},
+  {cat:"Strategic",id:"STR-02",name:"New entrant / competitor expansion",desc:"Competitor commissions new capacity, eroding market share and pricing power",li:3,ii:3,ctrl:"Capacity utilisation benchmarking; customer loyalty programme; cost leadership",ce:"Moderate",lr:2,ir:2,owner:"Strategy Director",kri:"Market share trend"},
+  {cat:"Strategic",id:"STR-03",name:"Failure to scale export sales",desc:"Inability to meet export quality/volume commitments, losing higher-margin markets",li:3,ii:3,ctrl:"Dedicated export quality team; ISO 9001 maintained; export pipeline tracking",ce:"Moderate",lr:2,ir:2,owner:"Commercial Director",kri:"Export revenue % of total"},
+  {cat:"Strategic",id:"STR-04",name:"Technology obsolescence in production",desc:"Competitors adopt more efficient technology, eroding cost competitiveness",li:2,ii:4,ctrl:"5-year capex modernisation plan; annual technology benchmarking",ce:"Moderate",lr:1,ir:3,owner:"Plant Director",kri:"Unit production cost vs peers"},
+
+  {cat:"Supply Chain",id:"SC-01",name:"Raw material FX exposure",desc:"Naira depreciation increases imported raw material cost without pass-through ability",li:4,ii:4,ctrl:"FX forward contracts (40% of import value); quarterly pricing review clause",ce:"Weak",lr:3,ir:4,owner:"Procurement Director",kri:"Input cost as % of revenue"},
+  {cat:"Supply Chain",id:"SC-02",name:"Single-source supplier concentration",desc:"Over 60% of key raw material from one overseas supplier",li:3,ii:4,ctrl:"2nd alternate supplier qualification in progress; 45-day buffer stock",ce:"Moderate",lr:2,ir:3,owner:"Procurement Director",kri:"Supplier concentration %"},
+  {cat:"Supply Chain",id:"SC-03",name:"Port congestion / import clearance delay",desc:"Lagos port congestion or customs delays disrupt delivery, risking production stoppage",li:4,ii:3,ctrl:"Dual port strategy (Lagos+Onne); clearing agent SLA; 30-day safety stock",ce:"Moderate",lr:2,ir:2,owner:"Logistics Manager",kri:"Average clearance time (days)"},
+  {cat:"Supply Chain",id:"SC-04",name:"Local supplier quality inconsistency",desc:"Locally-sourced inputs show inconsistent quality affecting product specification",li:3,ii:3,ctrl:"Incoming material QC testing; supplier scorecards; dual local qualification",ce:"Moderate",lr:2,ir:2,owner:"Quality Manager",kri:"Incoming reject rate %"},
+  {cat:"Supply Chain",id:"SC-05",name:"Freight and logistics cost volatility",desc:"Diesel price volatility and trucking inflation erode distribution margin",li:4,ii:3,ctrl:"Fuel surcharge clause in distributor agreements; rail freight pilot",ce:"Weak",lr:3,ir:3,owner:"Logistics Manager",kri:"Freight cost per tonne-km"},
+
+  {cat:"Operational",id:"OPS-01",name:"Unplanned production line downtime",desc:"Mechanical failure causes unplanned stoppage and customer order delays",li:3,ii:4,ctrl:"Preventive maintenance schedule; critical spares inventory; OEM service contract",ce:"Moderate",lr:2,ir:3,owner:"Plant Director",kri:"Overall Equipment Effectiveness (OEE)"},
+  {cat:"Operational",id:"OPS-02",name:"Power supply interruption",desc:"Grid outages force reliance on diesel generators, increasing cost",li:4,ii:3,ctrl:"Dual grid feed + generator backup (80%); solar hybrid pilot (2MW)",ce:"Weak",lr:3,ir:3,owner:"Plant Director",kri:"Generator runtime hours/month"},
+  {cat:"Operational",id:"OPS-03",name:"Product quality / specification failure",desc:"Finished product fails SON/customer specification, causing returns or rework",li:3,ii:4,ctrl:"In-line QC every 2 hours; SPC charts; batch traceability system",ce:"Moderate",lr:2,ir:3,owner:"Quality Manager",kri:"Batch reject rate %"},
+  {cat:"Operational",id:"OPS-04",name:"Inventory obsolescence / shrinkage",desc:"Slow-moving inventory becomes obsolete, damaged, or subject to shrinkage",li:3,ii:3,ctrl:"Cycle counting; FIFO enforcement; warehouse access control and CCTV",ce:"Moderate",lr:2,ir:2,owner:"Warehouse Manager",kri:"Inventory shrinkage % of value"},
+  {cat:"Operational",id:"OPS-05",name:"Warehouse fire / storage incident",desc:"Fire or structural incident at warehouse causes major loss",li:2,ii:5,ctrl:"Fire suppression system; quarterly fire drills; segregated chemical storage; insurance",ce:"Strong",lr:1,ir:4,owner:"Plant Director",kri:"Fire safety audit score"},
+  {cat:"Operational",id:"OPS-06",name:"IT/ERP system downtime",desc:"ERP outage disrupts production scheduling and financial close",li:2,ii:3,ctrl:"Redundant servers; daily offsite backup; IT DR plan tested annually",ce:"Strong",lr:1,ir:2,owner:"IT Manager",kri:"System uptime %"},
+
+  {cat:"Financial",id:"FIN-01",name:"Working capital / cash conversion stress",desc:"Extended receivables + upfront FX payment for imports strains liquidity",li:4,ii:4,ctrl:"Weekly receivables review; distributor credit limits; invoice factoring facility",ce:"Weak",lr:3,ir:4,owner:"CFO",kri:"Cash conversion cycle (days)"},
+  {cat:"Financial",id:"FIN-02",name:"Interest rate exposure on equipment financing",desc:"Variable-rate loans exposed to CBN MPR increases, raising debt service cost",li:3,ii:3,ctrl:"50% of term debt swapped to fixed rate; refinancing review at MPR +200bps",ce:"Moderate",lr:2,ir:2,owner:"CFO",kri:"Weighted avg cost of debt %"},
+  {cat:"Financial",id:"FIN-03",name:"Customer credit / distributor default",desc:"Key distributors default on payment or become insolvent",li:3,ii:3,ctrl:"Credit insurance on top 10 distributors; tiered credit limits; covenant monitoring",ce:"Moderate",lr:2,ir:2,owner:"Credit Manager",kri:"Days sales outstanding (DSO)"},
+  {cat:"Financial",id:"FIN-04",name:"Naira devaluation impact on imported capex",desc:"Sharp devaluation inflates cost of imported capital equipment",li:4,ii:3,ctrl:"Capex budget includes 25% FX contingency; phased procurement",ce:"Weak",lr:3,ir:2,owner:"CFO",kri:"Capex variance vs budget %"},
+
+  {cat:"HSE",id:"HSE-01",name:"Factory floor injury — machine guarding",desc:"Worker injury from unguarded moving machinery parts",li:3,ii:4,ctrl:"Machine guarding audit; LOTO procedure; mandatory PPE; safety induction",ce:"Moderate",lr:2,ir:3,owner:"HSE Manager",kri:"Lost Time Injury Frequency Rate"},
+  {cat:"HSE",id:"HSE-02",name:"Chemical/dust exposure — respiratory hazard",desc:"Worker exposure to cement dust or chemical additives causing illness",li:3,ii:3,ctrl:"Dust extraction systems; respiratory PPE; annual occupational health screening",ce:"Moderate",lr:2,ir:2,owner:"HSE Manager",kri:"Occupational illness cases/year"},
+  {cat:"HSE",id:"HSE-03",name:"Environmental discharge / emissions breach",desc:"Particulate emissions or wastewater exceed NESREA permit limits",li:2,ii:4,ctrl:"Emissions monitoring; wastewater treatment plant; permit renewal tracking",ce:"Strong",lr:1,ir:3,owner:"HSE Manager",kri:"Emissions compliance pass rate"},
+  {cat:"HSE",id:"HSE-04",name:"Fire/explosion — combustible dust",desc:"Combustible dust accumulation creates explosion risk in enclosed areas",li:2,ii:5,ctrl:"Dust collection and housekeeping; explosion relief vents; hot work permits",ce:"Strong",lr:1,ir:4,owner:"HSE Manager",kri:"Combustible dust audit score"},
+
+  {cat:"People",id:"PPL-01",name:"Industrial action / strike risk",desc:"Unionised workforce initiates strike over wages or conditions",li:3,ii:4,ctrl:"Collective bargaining calendar; grievance escalation; strike contingency plan",ce:"Moderate",lr:2,ir:3,owner:"HR Director",kri:"Days lost to industrial action"},
+  {cat:"People",id:"PPL-02",name:"Key-person / succession risk",desc:"Loss of critical technical staff with no immediate successor",li:3,ii:3,ctrl:"Succession plan for top 15 roles; knowledge documentation; retention bonus",ce:"Moderate",lr:2,ir:2,owner:"HR Director",kri:"Critical roles with successor %"},
+  {cat:"People",id:"PPL-03",name:"Skilled labour shortage",desc:"Difficulty recruiting and retaining skilled technicians",li:3,ii:3,ctrl:"Apprenticeship programme with polytechnics; competitive benchmarking",ce:"Moderate",lr:2,ir:2,owner:"HR Director",kri:"Technical role vacancy rate %"},
+  {cat:"People",id:"PPL-04",name:"Workplace safety culture / behavioural risk",desc:"Inconsistent safety procedure adherence due to production pressure",li:3,ii:3,ctrl:"Behaviour-based safety programme; shift safety champions; safety KPI bonus link",ce:"Moderate",lr:2,ir:2,owner:"HSE Manager",kri:"Safety observation closure rate %"},
+
+  {cat:"Compliance",id:"COMP-01",name:"SON product standards non-compliance",desc:"Finished product fails SON mandatory conformity assessment",li:2,ii:4,ctrl:"SONCAP certification maintained; in-house compliance lab; audit readiness",ce:"Strong",lr:1,ir:3,owner:"Quality Manager",kri:"SONCAP renewal status"},
+  {cat:"Compliance",id:"COMP-02",name:"Customs and import duty compliance",desc:"Misclassification triggers customs penalty or detention",li:2,ii:3,ctrl:"Licensed customs agent; HS code review; pre-shipment documentation audit",ce:"Strong",lr:1,ir:2,owner:"Logistics Manager",kri:"Customs query rate %"},
+  {cat:"Compliance",id:"COMP-03",name:"NESREA environmental permit compliance",desc:"Failure to renew or comply with environmental permit conditions",li:2,ii:4,ctrl:"Compliance calendar; annual environmental audit; renewal 90 days in advance",ce:"Strong",lr:1,ir:3,owner:"HSE Manager",kri:"Permit compliance status"},
+  {cat:"Compliance",id:"COMP-04",name:"Tax compliance — FIRS and state IRS",desc:"Errors in VAT, WHT, or CIT filings trigger FIRS audit and penalties",li:2,ii:3,ctrl:"External tax advisor retainer; quarterly reconciliation; TaxPro Max tracking",ce:"Strong",lr:1,ir:2,owner:"CFO",kri:"Tax audit findings count"},
+  {cat:"Compliance",id:"COMP-05",name:"Labour law compliance",desc:"Non-compliance with Labour Act on wages, hours, or termination",li:2,ii:3,ctrl:"HR policy alignment review; employment law counsel; annual compliance audit",ce:"Strong",lr:1,ir:2,owner:"HR Director",kri:"Labour tribunal cases/year"},
+
+  {cat:"Reputational",id:"REP-01",name:"Product recall / quality incident",desc:"Defective batch reaches market, triggering recall and reputational damage",li:2,ii:4,ctrl:"Batch traceability and recall protocol; product liability insurance; crisis comms plan",ce:"Strong",lr:1,ir:3,owner:"Quality Manager",kri:"Recall response time (hours)"},
+  {cat:"Reputational",id:"REP-02",name:"Labour practice scrutiny from export buyers",desc:"Export customers find labour practice gaps via social compliance audits",li:2,ii:3,ctrl:"SMETA social compliance audit; corrective action tracking; ethical sourcing policy",ce:"Strong",lr:1,ir:2,owner:"HR Director",kri:"Social audit score"},
+  {cat:"Reputational",id:"REP-03",name:"Community relations / environmental complaints",desc:"Local community raises complaints over dust, noise, or water pollution",li:3,ii:3,ctrl:"Community liaison officer; quarterly engagement forum; grievance mechanism",ce:"Moderate",lr:2,ir:2,owner:"HSE Manager",kri:"Community complaints logged/quarter"},
+  {cat:"Reputational",id:"REP-04",name:"Social media / complaint amplification",desc:"Customer complaints amplify on social media, damaging brand reputation",li:3,ii:2,ctrl:"Social media monitoring; 24hr customer service SLA; proactive brand comms",ce:"Moderate",lr:2,ir:1,owner:"Marketing Manager",kri:"Net Promoter Score (NPS)"},
+];
+
+function rating(s){return s>=20?"Critical":s>=12?"High":s>=6?"Medium":"Low";}
+function pillClass(r){return{Critical:"pill-critical",High:"pill-high",Medium:"pill-medium",Low:"pill-low"}[r]||"";}
+
+Chart.defaults.color="#94a3b8";
+Chart.defaults.font.family="'IBM Plex Mono',monospace";
+Chart.defaults.font.size=10;
+const grid={color:"rgba(148,163,184,0.08)",drawBorder:false};
+const ticks={color:"#64748b"};
+
+const cats=["Strategic","Supply Chain","Operational","Financial","HSE","People","Compliance","Reputational"];
+const catInh=cats.map(c=>{const cr=risks.filter(r=>r.cat===c);return cr.reduce((s,r)=>s+r.li*r.ii,0)/cr.length;});
+const catRes=cats.map(c=>{const cr=risks.filter(r=>r.cat===c);return cr.reduce((s,r)=>s+r.lr*r.ir,0)/cr.length;});
+
+new Chart(document.getElementById('catChart'),{
+  type:'bar',
+  data:{labels:cats,datasets:[
+    {label:'Inherent Avg Score',data:catInh,backgroundColor:'rgba(239,68,68,0.55)',borderRadius:4},
+    {label:'Residual Avg Score',data:catRes,backgroundColor:'rgba(16,185,129,0.65)',borderRadius:4}
+  ]},
+  options:{responsive:true,animation:{duration:800},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks:{...ticks,font:{size:9}}},y:{grid,ticks,max:20}}}
+});
+
+new Chart(document.getElementById('ctrlChart'),{
+  type:'doughnut',
+  data:{datasets:[{data:[risks.filter(r=>r.ce==="Strong").length,risks.filter(r=>r.ce==="Moderate").length,risks.filter(r=>r.ce==="Weak").length],
+    backgroundColor:['rgba(16,185,129,0.8)','rgba(245,158,11,0.75)','rgba(239,68,68,0.75)'],
+    borderWidth:0,hoverOffset:4}]},
+  options:{responsive:true,animation:{duration:900},cutout:'70%',
+    plugins:{legend:{display:true,position:'bottom',labels:{font:{size:10},color:'#94a3b8',boxWidth:8}}}}
+});
+
+const ratingCounts=['Critical','High','Medium','Low'].map(r=>risks.filter(x=>rating(x.li*x.ii)===r).length);
+new Chart(document.getElementById('distChart'),{
+  type:'bar',
+  data:{labels:['Critical','High','Medium','Low'],
+    datasets:[{data:ratingCounts,
+      backgroundColor:['rgba(127,29,29,0.85)','rgba(249,115,22,0.75)','rgba(245,158,11,0.65)','rgba(16,185,129,0.7)'],
+      borderRadius:4,borderWidth:0}]},
+  options:{responsive:true,indexAxis:'y',animation:{duration:700,delay:(c)=>c.dataIndex*80},
+    plugins:{legend:{display:false}},
+    scales:{x:{grid,ticks,max:20},y:{grid,ticks}}}
+});
+
+const reduced=risks.filter(r=>r.lr*r.ir < r.li*r.ii).length;
+const same=risks.filter(r=>r.lr*r.ir === r.li*r.ii).length;
+const increased=risks.filter(r=>r.lr*r.ir > r.li*r.ii).length;
+new Chart(document.getElementById('movChart'),{
+  type:'doughnut',
+  data:{datasets:[{data:[reduced,same,increased],
+    backgroundColor:['rgba(16,185,129,0.8)','rgba(245,158,11,0.7)','rgba(239,68,68,0.75)'],
+    borderWidth:0,hoverOffset:4}],labels:['Reduced','Unchanged','Increased']},
+  options:{responsive:true,animation:{duration:900},cutout:'65%',
+    plugins:{legend:{display:true,position:'bottom',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}}}
+});
+
+new Chart(document.getElementById('stackChart'),{
+  type:'bar',
+  data:{labels:cats,
+    datasets:[
+      {label:'Critical',data:cats.map(c=>risks.filter(r=>r.cat===c&&rating(r.li*r.ii)==='Critical').length),backgroundColor:'rgba(127,29,29,0.85)',borderRadius:3},
+      {label:'High',data:cats.map(c=>risks.filter(r=>r.cat===c&&rating(r.li*r.ii)==='High').length),backgroundColor:'rgba(249,115,22,0.75)',borderRadius:3},
+      {label:'Medium',data:cats.map(c=>risks.filter(r=>r.cat===c&&rating(r.li*r.ii)==='Medium').length),backgroundColor:'rgba(245,158,11,0.65)',borderRadius:3},
+      {label:'Low',data:cats.map(c=>risks.filter(r=>r.cat===c&&rating(r.li*r.ii)==='Low').length),backgroundColor:'rgba(16,185,129,0.7)',borderRadius:3},
+    ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{stacked:true,grid,ticks:{font:{size:9}}},y:{stacked:true,grid,ticks,max:6}}}
+});
+
+let activeFilter='all', activeRating=null;
+function renderRegister(){
+  const tbody=document.getElementById('registerBody');
+  tbody.innerHTML='';
+  risks.forEach(r=>{
+    const inh=r.li*r.ii, res=r.lr*r.ir;
+    const ir=rating(inh), rr=rating(res);
+    const catMatch=activeFilter==='all'||r.cat===activeFilter;
+    const ratingMatch=!activeRating||(activeRating==='Weak'?r.ce==='Weak':ir===activeRating||rr===activeRating);
+    if(!catMatch||!ratingMatch)return;
+    const moveSymbol=res<inh?'\u25bc':res>inh?'\u25b2':'\u25ba';
+    const moveClass=res<inh?'down':res>inh?'up':'same';
+    tbody.innerHTML+=`<tr>
+      <td><span style="font-size:10px;color:var(--muted)">${r.cat}</span></td>
+      <td><b>${r.id}</b></td>
+      <td style="white-space:nowrap;font-weight:500">${r.name}</td>
+      <td class="desc">${r.desc}</td>
+      <td style="text-align:center">${r.li}</td>
+      <td style="text-align:center">${r.ii}</td>
+      <td style="text-align:center;font-weight:700">${inh}</td>
+      <td><span class="pill ${pillClass(ir)}">${ir}</span></td>
+      <td class="ctrl">${r.ctrl}</td>
+      <td style="text-align:center"><span class="pill pill-${r.ce.toLowerCase()}">${r.ce}</span></td>
+      <td style="text-align:center">${r.lr}</td>
+      <td style="text-align:center">${r.ir}</td>
+      <td style="text-align:center;font-weight:700">${res}</td>
+      <td><span class="pill ${pillClass(rr)}">${rr}</span></td>
+      <td class="arrow ${moveClass}" style="text-align:center">${moveSymbol}</td>
+      <td style="white-space:nowrap">${r.owner}</td>
+      <td style="font-size:10px;color:var(--muted);white-space:nowrap">${r.kri}</td>
+    </tr>`;
+  });
+}
+function filterRisks(cat,btn){
+  activeFilter=cat; activeRating=null;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active'); renderRegister();
+}
+function filterRating(r,btn){
+  activeRating=r; activeFilter='all';
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active'); renderRegister();
+}
+renderRegister();
+
+const appetite=[
+  {cat:"Strategic",stmt:"Moderate appetite for market expansion risk; low appetite for unproven technology adoption",thresh:"Market share decline \u22643pp/yr",status:"Within appetite"},
+  {cat:"Supply Chain",stmt:"Low appetite for single-source concentration; moderate appetite for FX-related cost volatility",thresh:"Single supplier \u226450% of input",status:"Above appetite"},
+  {cat:"Operational",stmt:"Low appetite for unplanned downtime affecting customer commitments",thresh:"OEE \u226580%",status:"Within appetite"},
+  {cat:"Financial",stmt:"Low appetite for liquidity stress; moderate appetite for interest rate exposure on growth capex",thresh:"Cash conversion cycle \u226460 days",status:"Above appetite"},
+  {cat:"HSE",stmt:"Zero tolerance for fatalities; low appetite for lost-time injuries",thresh:"LTIFR \u22642.0 per 200,000 hrs",status:"Within appetite"},
+  {cat:"People",stmt:"Low appetite for industrial action; moderate appetite for natural attrition",thresh:"Zero strike days",status:"Within appetite"},
+  {cat:"Compliance",stmt:"Zero tolerance for licence/certification loss; low appetite for regulatory penalties",thresh:"Zero permit lapses",status:"Within appetite"},
+  {cat:"Reputational",stmt:"Low appetite for product recalls; moderate appetite for routine complaints",thresh:"Zero Class I recalls/yr",status:"Within appetite"},
+];
+const appDiv=document.getElementById('appetiteCards');
+appetite.forEach((a,i)=>{
+  const isAbove=a.status==="Above appetite";
+  const bg=isAbove?"rgba(249,115,22,.1)":"rgba(16,185,129,.08)";
+  const border=isAbove?"rgba(249,115,22,.3)":"rgba(16,185,129,.2)";
+  const statusBg=isAbove?"rgba(249,115,22,.2)":"rgba(16,185,129,.2)";
+  const statusFg=isAbove?"#fdba74":"#6ee7b7";
+  appDiv.innerHTML+=`<div class="app-card" style="background:${bg};border-color:${border};animation-delay:${i*.05}s">
+    <div class="app-cat" style="color:${isAbove?'#fdba74':'#5eead4'}">${a.cat}</div>
+    <div class="app-stmt">${a.stmt}</div>
+    <div class="app-thresh">${a.thresh}</div>
+    <div class="app-status" style="background:${statusBg};color:${statusFg}">${a.status}</div>
+  </div>`;
+});
+
+const suppliers=[
+  {mat:"Clinker / cement base",pct:65,fx:"High",conc:"High"},
+  {mat:"Resin / polymer additive",pct:72,fx:"High",conc:"High"},
+  {mat:"Spare parts (equipment)",pct:80,fx:"High",conc:"High"},
+  {mat:"Industrial chemicals",pct:55,fx:"High",conc:"Medium"},
+  {mat:"Packaging film",pct:40,fx:"Low",conc:"Medium"},
+  {mat:"Sand & aggregates",pct:85,fx:"None",conc:"Medium"},
+  {mat:"Diesel (backup power)",pct:90,fx:"Medium",conc:"Medium"},
+  {mat:"Steel reinforcement",pct:50,fx:"Low",conc:"Low"},
+];
+new Chart(document.getElementById('supplierChart'),{
+  type:'bar',
+  data:{labels:suppliers.map(s=>s.mat),
+    datasets:[{label:'% Sourced from Primary Supplier',data:suppliers.map(s=>s.pct),
+      backgroundColor:suppliers.map(s=>s.conc==='High'?'rgba(239,68,68,0.7)':s.conc==='Medium'?'rgba(245,158,11,0.65)':'rgba(16,185,129,0.65)'),
+      borderRadius:4}]},
+  options:{responsive:true,indexAxis:'y',animation:{duration:900},
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.raw}% \u2014 FX: ${suppliers[ctx.dataIndex].fx}, Concentration: ${suppliers[ctx.dataIndex].conc}`}}},
+    scales:{x:{grid,ticks:{...ticks,callback:v=>v+'%'},max:100},y:{grid,ticks:{font:{size:9}}}}}
+});
+
+new Chart(document.getElementById('fxChart'),{
+  type:'line',
+  data:{labels:['Base','+15%','+30%','+50%','+70%'],
+    datasets:[{label:'EBITDA Margin Impact',data:[0,-3.2,-6.4,-10.6,-14.9],
+      borderColor:'rgba(239,68,68,0.9)',borderWidth:2,pointRadius:4,fill:true,
+      backgroundColor:(ctx)=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,180);
+        g.addColorStop(0,'rgba(239,68,68,0.2)');g.addColorStop(1,'rgba(239,68,68,0)');return g;}}]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:false}},
+    scales:{x:{grid,ticks},y:{grid,ticks:{...ticks,callback:v=>v+'%'}}}}
+});
+
+new Chart(document.getElementById('liquidityChart'),{
+  type:'bar',
+  data:{labels:['Base case','FX +50%','FX + payment delay','FX + delay + 14-day strike'],
+    datasets:[
+      {label:'Runway (months)',data:[2.7,1.8,1.5,1.2],
+        backgroundColor:[2.7,1.8,1.5,1.2].map(v=>v>=3?'rgba(16,185,129,0.7)':v>=1.5?'rgba(245,158,11,0.7)':'rgba(239,68,68,0.75)'),
+        borderRadius:4},
+      {label:'1.5-month Critical Threshold',data:[1.5,1.5,1.5,1.5],type:'line',
+        borderColor:'rgba(239,68,68,0.5)',borderWidth:2,pointRadius:0,fill:false,borderDash:[5,3]},
+    ]},
+  options:{responsive:true,animation:{duration:900},
+    plugins:{legend:{display:true,position:'top',labels:{font:{size:10},color:'#94a3b8',boxWidth:10}}},
+    scales:{x:{grid,ticks},y:{grid,ticks,title:{display:true,text:'Months',color:'#64748b'}}}}
+});
+
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  const labels={overview:'Overview',register:'Risk Register',appetite:'Risk Appetite',supplychain:'Supply Chain & FX'};
+  document.querySelectorAll('.nav-tab').forEach(t=>{if(t.textContent.trim()===labels[id])t.classList.add('active');});
+}
+</script>
+</body>
+</html>
